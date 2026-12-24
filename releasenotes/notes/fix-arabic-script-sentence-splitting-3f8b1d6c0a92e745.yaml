@@ -1,0 +1,6 @@
+---
+fixes:
+  - |
+    ``DocumentSplitter`` and ``RecursiveDocumentSplitter`` now split Urdu, Arabic and Persian text at the Arabic
+    question mark (``؟``) and the Urdu full stop (``۔``) when ``language`` is ``ur``, ``ar`` or ``fa``. Before, an Urdu
+    document that used only these marks came back as a single chunk.
