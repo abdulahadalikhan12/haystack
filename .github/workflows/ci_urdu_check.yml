@@ -1,0 +1,63 @@
+name: Fork-only Urdu check
+on:
+  push:
+    branches: [ci-urdu-check]
+permissions:
+  contents: read
+env:
+  HF_HUB_DISABLE_PROGRESS_BARS: "1"
+jobs:
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: "3.11"}
+          - {os: windows-latest, python: "3.12"}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python }}"}
+      - run: pip install hatch
+      - run: hatch run test:unit
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install hatch pre-commit reno
+      - run: hatch run fmt-check
+      - run: hatch run test:types
+      - run: reno lint .
+        if: always()
+      - run: pre-commit run --files haystack/components/preprocessors/sentence_tokenizer.py test/components/preprocessors/test_sentence_tokenizer.py releasenotes/notes/fix-arabic-script-sentence-splitting-3f8b1d6c0a92e745.yaml
+        if: always()
+  real-text:
+    runs-on: ubuntu-latest
+    env: {PYTHONIOENCODING: utf-8, HAYSTACK_TELEMETRY_ENABLED: "False"}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -e . nltk
+      - run: python ci/real_text.py fetch
+      - name: main
+        run: |
+          git fetch -q https://github.com/deepset-ai/haystack main
+          git show FETCH_HEAD:haystack/components/preprocessors/sentence_tokenizer.py > /tmp/main_tok.py
+          cp haystack/components/preprocessors/sentence_tokenizer.py /tmp/fix_tok.py
+          cp /tmp/main_tok.py haystack/components/preprocessors/sentence_tokenizer.py
+          python ci/real_text.py run main
+          cp test/components/preprocessors/test_sentence_tokenizer.py /tmp/t.py
+      - name: new tests against main's code (failures expected)
+        run: |
+          pip install -q pytest
+          python -m pytest -q -p no:cacheprovider test/components/preprocessors/test_sentence_tokenizer.py -k "arabic_script or urdu" 2>&1 | tail -15 || true
+      - name: fix
+        run: |
+          cp /tmp/fix_tok.py haystack/components/preprocessors/sentence_tokenizer.py
+          python ci/real_text.py run fix
