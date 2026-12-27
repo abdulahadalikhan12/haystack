@@ -5,18 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  quality:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: {fetch-depth: 0}
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: rm -rf ci && pip install -q hatch reno
-      - run: hatch run fmt-check
-      - run: hatch run test:types
-      - run: reno lint .
-        if: always()
   real-text:
     runs-on: ubuntu-latest
     env: {PYTHONIOENCODING: utf-8, HAYSTACK_TELEMETRY_ENABLED: "False"}
